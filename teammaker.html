@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Teams</title>
+    <style>
+      :root {
+        --border: 1px solid #ccc;
+        --radius-lg: 2rem;
+        --radius-md: 1rem;
+        --space: 1rem;
+        --focus: #2563eb;
+      }
+
+      body {
+        font-family:
+          system-ui,
+          -apple-system,
+          Segoe UI,
+          Roboto,
+          sans-serif;
+        font-size: 1rem;
+        margin: 1rem;
+        background: #fff;
+        color: #111;
+      }
+
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        background: #f5f5f5;
+        padding: 0.15em 0.4em;
+        border-radius: 0.4rem;
+        border: var(--border);
+      }
+
+      .pageWrapper {
+        max-width: 50%;
+        margin: 0 auto;
+        padding: 2rem;
+        border: var(--border);
+        border-radius: var(--radius-lg);
+      }
+
+      form,
+      #teamsContainer,
+      #namesListArea,
+      #helpText {
+        margin: 1.25rem 0;
+        padding: var(--space);
+        border: var(--border);
+        border-radius: var(--radius-md);
+      }
+
+      /* Form controls */
+      input[type="text"],
+      input[type="number"],
+      select,
+      button {
+        font: inherit;
+        padding: 0.5rem 0.75rem;
+        border: var(--border);
+        border-radius: 0.6rem;
+        background: #fff;
+        margin-top: 0.5rem;
+      }
+
+      input[type="text"],
+      input[type="number"],
+      select {
+        margin-top: 0.25rem;
+        box-sizing: border-box;
+      }
+
+      input:focus,
+      select:focus,
+      button:focus {
+        outline: none;
+        border-color: var(--focus);
+      }
+
+      button {
+        cursor: pointer;
+        background: #f3f4f6;
+      }
+
+      button:hover {
+        background: #e5e7eb;
+      }
+
+      button:active {
+        background: #d1d5db;
+      }
+
+      @media (max-width: 630px) {
+        body {
+          margin: 0.5rem;
+        }
+
+        .pageWrapper {
+          max-width: 100%;
+          padding: 1rem;
+        }
+
+        input[type="text"],
+        input[type="number"],
+        select {
+          width: 100%;
+          box-sizing: border-box;
+        }
+
+        .full_button {
+          width: 100%;
+        }
+      }
+    </style>
+    <script>
+      function toggleHelpText() {
+        const helpText = document.getElementById("helpText");
+        if (helpText.hidden) {
+          helpText.hidden = false;
+        } else {
+          helpText.hidden = true;
+        }
+      }
+
+      function clearCurrentTeams() {
+        const teamsContainer = document.getElementById("teamsContainer");
+        if (!teamsContainer.hidden) {
+          teamsContainer.hidden = true;
+          const teamsList = document.getElementById("teamsList");
+          teamsList.innerHTML = "";
+
+          const p = new URLSearchParams(window.location.search);
+          p.delete("names");
+          p.delete("teamSize");
+          const newUrl =
+            window.location.pathname +
+            "?" +
+            p.toString() +
+            window.location.hash;
+          window.history.replaceState({}, "", newUrl);
+        }
+      }
+
+      function addNewName(event) {
+        event.preventDefault();
+        const nameInput = document.getElementById("nameInput");
+        if (nameInput.value.trim() === "") {
+          return;
+        }
+        const saveNewGroup = document.getElementById("saveNewGroup");
+        const namesListArea = document.getElementById("namesListArea");
+
+        if (namesListArea.hidden) {
+          namesListArea.hidden = false;
+        }
+        if (saveNewGroup.hidden) {
+          saveNewGroup.hidden = false;
+        }
+
+        clearCurrentTeams();
+
+        const form = document.getElementById("teamForm");
+        const names = document.getElementById("namesList");
+        const newElement = document.createElement("li");
+        newElement.innerText = nameInput.value;
+        names.appendChild(newElement);
+        nameInput.value = "";
+        nameInput.focus();
+      }
+
+      const GROUP_CONFIG_KEY = "TEAMMAKER_GROUP_CONFIGS";
+
+      function writeGroupConfigToLocalStorage(groupConfigObject) {
+        const c = JSON.parse(localStorage.getItem(GROUP_CONFIG_KEY));
+        c.push(groupConfigObject);
+        localStorage.setItem(GROUP_CONFIG_KEY, JSON.stringify(c));
+      }
+
+      function makeGroup(nameString, htmlOrderedListContext) {
+        // group is {"name":"string", members: ["string", "string", ...]}
+        const group = {
+          name: nameString || `Group ${new Date().toLocaleString()}`,
+          members: Array.from(htmlOrderedListContext.children).map(
+            (li) => li.innerText,
+          ),
+        };
+        return group;
+      }
+
+      function getGroupFromContext() {
+        const nameString = prompt("Enter a name for this group configuration:");
+        const htmlOrderedListContext = document.getElementById("namesList");
+        return makeGroup(nameString, htmlOrderedListContext);
+      }
+
+      function saveCurrentGroup() {
+        const groupConfigObject = getGroupFromContext();
+        writeGroupConfigToLocalStorage(groupConfigObject);
+        updateSavedGroupsSelectOnPage(groupConfigObject.name);
+      }
+
+      function loadSavedGroups() {
+        const c = JSON.parse(localStorage.getItem(GROUP_CONFIG_KEY));
+        return c;
+      }
+
+      function generateHtmlForSavedGroupsSelect(savedGroups) {
+        const select = document.createElement("select");
+        select.id = "savedGroupsSelect";
+        savedGroups.forEach((groupConfigObject) => {
+          const option = document.createElement("option");
+          option.value = groupConfigObject.name;
+          option.innerText = groupConfigObject.name;
+          select.appendChild(option);
+        });
+        return select;
+      }
+
+      function updateSavedGroupsSelectOnPage(selectedGroupName) {
+        const savedGroups = loadSavedGroups();
+        const select = generateHtmlForSavedGroupsSelect(savedGroups);
+        const container = document.getElementById("savedGroupsSelectContainer");
+        if (container.children.length > 0) {
+          container.removeChild(container.children[0]);
+        }
+        container.appendChild(select);
+        if (selectedGroupName && savedGroups.some((g) => g.name === selectedGroupName)) {
+          select.value = selectedGroupName;
+        }
+      }
+
+      function loadSelectedGroup() {
+        const select = document.getElementById("savedGroupsSelect");
+        const selectedGroupName = select.value;
+        const savedGroups = loadSavedGroups();
+        const selectedGroupConfigObject = savedGroups.find(
+          (groupConfigObject) => groupConfigObject.name === selectedGroupName,
+        );
+        if (selectedGroupConfigObject) {
+          const namesList = document.getElementById("namesList");
+          namesList.innerHTML = "";
+          selectedGroupConfigObject.members.forEach((member) => {
+            const li = document.createElement("li");
+            li.innerText = member;
+            namesList.appendChild(li);
+          });
+        }
+        const namesListArea = document.getElementById("namesListArea");
+        if (namesListArea.hidden) {
+          namesListArea.hidden = false;
+        }
+        clearCurrentTeams();
+      }
+
+      function deleteSelectedGroupFromLocalStorage() {
+        const select = document.getElementById("savedGroupsSelect");
+        const selectedGroupName = select.value;
+        let savedGroups = loadSavedGroups();
+        savedGroups = savedGroups.filter(
+          (groupConfigObject) => groupConfigObject.name !== selectedGroupName,
+        );
+        localStorage.setItem(GROUP_CONFIG_KEY, JSON.stringify(savedGroups));
+        updateSavedGroupsSelectOnPage();
+      }
+
+      function handleSubmit(event) {
+        event.preventDefault();
+        const form = document.getElementById("teamForm");
+        const names = Array.from(
+          document.getElementById("namesList").children,
+        ).map((li) => li.innerText);
+        const hiddenInput = document.createElement("input");
+        hiddenInput.type = "hidden";
+        hiddenInput.name = "names";
+        hiddenInput.value = JSON.stringify(names);
+        form.appendChild(hiddenInput);
+        form.submit();
+      }
+
+      function onLoad() {
+        if (!localStorage.getItem(GROUP_CONFIG_KEY)) {
+          localStorage.setItem(GROUP_CONFIG_KEY, JSON.stringify([]));
+        }
+        updateSavedGroupsSelectOnPage();
+
+        const teamsList = document.getElementById("teamsList");
+        const names = JSON.parse(
+          new URLSearchParams(window.location.search).get("names"),
+        );
+        const teamSize = new URLSearchParams(window.location.search).get(
+          "teamSize",
+        );
+
+        function randomizeInPlace(array) {
+          for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+          }
+        }
+
+        randomizeInPlace(names);
+
+        // create teams of size teamSize until we run out of names, if the params exist
+        if (names.length > 0 && teamSize) {
+          for (let i = 0; i < names.length; i += parseInt(teamSize)) {
+            const team = names.slice(i, i + parseInt(teamSize));
+            const teamElement = document.createElement("li");
+            teamElement.innerText = team.join(", ");
+            teamsList.appendChild(teamElement);
+          }
+          document.getElementById("teamsContainer").hidden = false;
+        }
+      }
+
+      document.addEventListener("DOMContentLoaded", onLoad);
+    </script>
+  </head>
+
+  <body>
+    <div class="pageWrapper">
+      <div style="width: auto; display: flex; justify-content: end">
+        <button
+          id="help"
+          onclick="toggleHelpText()"
+          style="justify-self: right"
+        >
+          ?
+        </button>
+      </div>
+      <h1>Team Builder</h1>
+      <p>
+        Input names and choose a team size, then click <code>Go</code> to assign
+        your teams.
+      </p>
+
+      <div>
+        <form id="nameInputForm" onsubmit="addNewName(event)">
+          <label>
+            Name:
+            <input type="text" id="nameInput" />
+            <button type="submit" class="full_button">+</button>
+          </label>
+        </form>
+
+        <div hidden id="namesListArea">
+          <h2>People:</h2>
+          <ol id="namesList"></ol>
+        </div>
+
+        <button
+          type="button"
+          onclick="saveCurrentGroup()"
+          id="saveNewGroup"
+          class="full_button"
+          hidden
+        >
+          Save Current Context as New Group
+        </button>
+        <div id="helpText" hidden>
+          <h3 style="display: inline">Help</h3>
+          <button id="help" onclick="toggleHelpText()" style="margin-left: 5px">
+            ?
+          </button>
+          <br />
+          <p>
+            You can save your current group configuration for later use.
+            Click the button above to save the current group configuration to
+            local storage.
+          </p>
+          <p>
+            You can load a previously saved group configuration by selecting it
+            from the dropdown and clicking the "Load Selected Group" button.
+          </p>
+          <p>
+            Click the <code>?</code> button to hide or show this message.
+          </p>
+        </div>
+        <div>
+          <form id="savedGroupsForm">
+            <label id="savedGroupsInputLabel">
+              Load Saved Group:
+              <span id="savedGroupsSelectContainer"></span>
+            </label>
+            <button
+              type="button"
+              onclick="loadSelectedGroup()"
+              class="full_button"
+            >
+              Load Selected Group
+            </button>
+            <button
+              type="button"
+              onclick="deleteSelectedGroupFromLocalStorage()"
+              class="full_button"
+            >
+              Delete Group
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <form
+        action="teammaker.html"
+        method="GET"
+        id="teamForm"
+        onsubmit="handleSubmit(event)"
+      >
+        <label>
+          Team Size:
+          <input
+            type="number"
+            min="2"
+            name="teamSize"
+            id="teamSize"
+            value="2"
+          />
+        </label>
+        <button type="submit" id="goButton" class="full_button">Go</button>
+      </form>
+
+      <div hidden id="teamsContainer">
+        <h2>Results</h2>
+        <p>Here are your teams:</p>
+        <ol id="teamsList"></ol>
+      </div>
+    </div>
+  </body>
+</html>
